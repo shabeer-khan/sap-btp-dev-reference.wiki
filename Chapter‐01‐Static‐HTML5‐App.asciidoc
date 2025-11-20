@@ -1,0 +1,144 @@
+[[chapter-01-static-html5-app]]
+= 🖼️ Chapter 01: Static HTML5 App
+
+This chapter covers the foundation of BTP frontend deployment: creating and deploying the absolute minimum static web application to the **HTML5 Application Repository** using a basic **Multi-Target Application (MTA)** structure.
+
+This exercise ensures we understand what the deployment service expects before introducing complex frameworks like UI5.
+
+== 1. Repository Setup and File Structure
+
+We will manually create three files within the designated chapter directory.
+
+* Code Location: `sap-btp-dev-reference/Chapter-01-Static-HTML5-App/`
+
+[source]
+----
+Chapter-01-Static-HTML5-App/
+├── webapp/
+│   ├── index.html     <-- The content
+│   └── manifest.json  <-- The App Descriptor (Best Practice)
+└── mta.yaml           <-- The Deployment Descriptor (The blueprint)
+----
+
+== 2. File 1: The Content (`webapp/index.html`)
+
+This is the simplest possible entry point for our static application.
+
+[cols="1,4a"]
+|===
+|Path | `Chapter-01-Static-HTML5-App/webapp/index.html`
+|===
+
+[source, html]
+----
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Chapter 01: Static HTML5 App</title>
+    <meta charset="utf-8">
+</head>
+<body>
+    <h1>Hello BTP!</h1>
+    <p>This application was deployed as a static HTML5 module. It is hosted securely within the BTP HTML5 Application Repository.</p>
+</body>
+</html>
+----
+
+== 3. File 2: The Application Descriptor (`webapp/manifest.json`)
+
+While not strictly required for a bare HTML file, including the **`manifest.json`** file is necessary for any application that will eventually be integrated into the **Fiori Launchpad Service**. By including it now, we adhere to the standard application structure.
+
+[cols="1,4a"]
+|===
+|Path | `Chapter-01-Static-HTML5-App/webapp/manifest.json`
+|===
+
+[source, json]
+----
+{
+  "_version": "1.0.0",
+  "sap.app": {
+    "id": "com.mycomp.ch01.staticapp",
+    "type": "application",
+    "applicationVersion": {
+      "version": "1.0.0"
+    },
+    "title": "Static HTML5 App (Ch01)",
+    "description": "Minimal static app deployed to BTP using MTA."
+  }
+}
+----
+
+== 4. File 3: The Deployment Descriptor (`mta.yaml`)
+
+This is the most critical file. The **Multi-Target Application (MTA)** file instructs the BTP platform to: 1) provision the required service, and 2) package and deploy our static content to that service.
+
+NOTE: As learned during troubleshooting, the `build-result: resources` parameter is essential here to prevent the `mbt build` tool from searching for a nonexistent `package.json` file, as this module is purely static.
+
+[cols="1,4a"]
+|===
+|Path | `Chapter-01-Static-HTML5-App/mta.yaml`
+|===
+
+[source, yaml]
+----
+# 1. Mandatory Schema and Application Identification
+_schema-version: "3.2" 
+ID: Chapter-01-Static-App  # The unique ID of the entire application
+version: 1.0.0
+
+# --- RESOURCES (The BTP services we provision and consume) ---
+resources:
+  # Define a resource named 'static-app-repo-host'
+  - name: static-app-repo-host
+    # The type is a standard Cloud Foundry managed service instance
+    type: org.cloudfoundry.managed-service
+    parameters:
+      # The service offering on BTP: HTML5 Application Repository
+      service: html5-apps-repo 
+      # The standard plan for content hosting
+      service-plan: app-host 
+      
+# --- MODULES (The deployable code components) ---
+modules:
+  # Define a module named 'static-app-module'
+  - name: static-app-module
+    # The module type is 'html5', which tells the deployer to package files 
+    # for the HTML5 App Repository service
+    type: html5
+    path: webapp  # The source directory containing our index.html
+    parameters:
+      disk-quota: 256M
+      memory: 256M
+      build-result: resources  // <--- CRITICAL FIX FOR MBT BUILD
+    
+    # Define the relationship to the required service
+    requires:
+      - name: static-app-repo-host
+        # The 'destinations' group tells the deployer how to bind the service
+        group: destinations
+        properties:
+          # Defines the logical name for the connection (used later by Approuter)
+          name: static-app-dest
+          forwardAuthToken: true
+----
+
+== 5. Deployment Mechanism (Conceptual)
+
+The deployment process abstracts the manual steps usually performed by CLIs and wizards:
+
+. **Build (.mtar):** The **Cloud MTA Build Tool (MBT)** takes the `mta.yaml` and the contents of `webapp/` and bundles them into a single archive file (an `.mtar`).
+. **Resource Provisioning:** The MTA Deployer reads the `resources` section and calls the BTP service brokers to create the `static-app-repo-host` instance of the `html5-apps-repo` service.
+. **Content Push:** The Deployer reads the `modules` section. Since the module type is `html5`, it pushes the content from the `webapp` folder into the newly provisioned service instance.
+
+
+
+****
+*Technical Takeaway:* The static content itself is **not** deployed as a separate Cloud Foundry application; it is merely content uploaded to a dedicated **HTML5 Application Repository Service Instance**.
+****
+
+== 6. Next Step
+
+In **Chapter 02**, we will upgrade the static HTML to an **SAPUI5** application structure and perform a deep dive on the crucial `group: destinations` configuration introduced in the `mta.yaml` file.
+
+<<chapter-02-introduction-to-ui5-and-the-deployment-group, Link to Chapter 02: Introduction to UI5 and the Deployment Group>>
