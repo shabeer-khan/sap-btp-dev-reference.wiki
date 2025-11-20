@@ -3,7 +3,7 @@
 ---
 
 ### Introduction
-* [🌐 Chapter 00: BTP Fundamentals & Tools](Chapter-00-BTP-Fundamentals-Tools)
+* [🌐 Chapter 00: BTP Fundamentals & Tools](Chapter‐00‐BTP‐Fundamentals‐Tools)
 
 ### Part I: Core Frontend & Deployment
 * [01: Static HTML5 App](Chapter-01-Static-HTML5-App)
