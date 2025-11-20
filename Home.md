@@ -2,7 +2,7 @@ Table of Contents
 | Chapter | Focus Area | Technical Outcome | Code Directory |
 | :--- | :--- | :--- | :--- |
 | **🌐 00** | **BTP Fundamentals & Tools** | Defines the BTP platform, architecture, and necessary development environment. | N/A |
-| **🖼️ 01** | **Static HTML5 App** | Deploys a simple web page using the BTP HTML5 App Repository. | [`./Chapter-01-Static-HTML5-App`](./Chapter-01-Static-HTML5-App) |
+| **🖼️ 01** | **Static HTML5 App** | Deploys a simple web page using the BTP HTML5 App Repository. | [`./Chapter-01-Static-HTML5-App`](./Chapter‐01‐Static‐HTML5‐App) |
 | **🎨 02** | **Introduction to UI5** | Manually sets up a basic SAPUI5 application structure. | [`./Chapter-02-Introduction-to-UI5`](./Chapter-02-Introduction-to-UI5) |
 | **🚀 03** | **Fiori Launchpad Integration** | Configures the **Managed Application Router** and integrates the UI5 app into the Fiori Launchpad Service. | [`./Chapter-03-Fiori-Launchpad-Setup`](./Chapter-03-Fiori-Launchpad-Setup) |
 | **⚙️ 04** | **Basic CAP Service** | Creates a minimalist **Cloud Application Programming Model (CAP)** service project. | [`./Chapter-04-Basic-CAP-Service`](./Chapter-04-Basic-CAP-Service) |
