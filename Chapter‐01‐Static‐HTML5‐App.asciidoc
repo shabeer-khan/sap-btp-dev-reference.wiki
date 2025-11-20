@@ -73,7 +73,7 @@ While not strictly required for a bare HTML file, including the **`manifest.json
 
 This is the most critical file. The **Multi-Target Application (MTA)** file instructs the BTP platform to: 1) provision the required service, and 2) package and deploy our static content to that service.
 
-NOTE: As learned during troubleshooting, the `build-result: resources` parameter is essential here to prevent the `mbt build` tool from searching for a nonexistent `package.json` file, as this module is purely static.
+NOTE: The `build-result` and `build-parameters` are essential to prevent the **Cloud MTA Build Tool (MBT)** from attempting an unnecessary Node.js build (`npm install`) which would fail due to the missing `package.json`.
 
 [cols="1,4a"]
 |===
@@ -110,7 +110,15 @@ modules:
     parameters:
       disk-quota: 256M
       memory: 256M
-      build-result: resources  // <--- CRITICAL FIX FOR MBT BUILD
+      build-result: resources  // <--- Instructs MBT to use 'webapp' contents as final output
+    
+    // START: CRITICAL FIX for MBT Build Error
+    build-parameters:
+      // By setting the builder to 'custom' and commands to empty, 
+      // we force MBT to skip Node.js build processes.
+      builder: custom
+      commands: []
+    // END: CRITICAL FIX
     
     # Define the relationship to the required service
     requires:
@@ -123,18 +131,16 @@ modules:
           forwardAuthToken: true
 ----
 
-== 5. Deployment Mechanism (Conceptual)
+== 5. The Build and Deployment Mechanism (Conceptual)
 
-The deployment process abstracts the manual steps usually performed by CLIs and wizards:
+The deployment process abstracts the manual steps usually performed by CLIs and wizards. This process first requires the **Cloud MTA Build Tool (MBT)**.
 
-. **Build (.mtar):** The **Cloud MTA Build Tool (MBT)** takes the `mta.yaml` and the contents of `webapp/` and bundles them into a single archive file (an `.mtar`).
-. **Resource Provisioning:** The MTA Deployer reads the `resources` section and calls the BTP service brokers to create the `static-app-repo-host` instance of the `html5-apps-repo` service.
-. **Content Push:** The Deployer reads the `modules` section. Since the module type is `html5`, it pushes the content from the `webapp` folder into the newly provisioned service instance.
-
-
+. **Build (`mbt build`):** The MBT tool reads the `mta.yaml`. Due to the `build-parameters` fix, it skips the Node.js process and packages the `mta.yaml` and the static `webapp/` folder contents into a single archive file (an `.mtar`).
+. **Resource Provisioning:** The MTA Deployer (triggered by `cf deploy`) reads the `resources` section and provisions the required `html5-apps-repo` service instance.
+. **Content Push:** The Deployer reads the `modules` section and pushes the static content from the `.mtar` into the newly provisioned service instance. 
 
 ****
-*Technical Takeaway:* The static content itself is **not** deployed as a separate Cloud Foundry application; it is merely content uploaded to a dedicated **HTML5 Application Repository Service Instance**.
+*Technical Takeaway:* The static content itself is **not** deployed as a separate Cloud Foundry application; it is merely content uploaded to a dedicated **HTML5 Application Repository Service Instance**. This separation is the core of BTP frontend architecture.
 ****
 
 == 6. Next Step
