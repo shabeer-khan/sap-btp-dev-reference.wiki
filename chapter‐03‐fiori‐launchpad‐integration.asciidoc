@@ -1,0 +1,203 @@
+[[chapter-03-fiori-launchpad-integration]]
+= 🚀 Chapter 03: Fiori Launchpad Integration
+
+This chapter focuses on creating the application's single entry point using the **Managed Application Router (Approuter)**. The Approuter is essential as it acts as the **security enforcement point** and **reverse proxy**, reading the destination bindings from Chapter 02 to serve the UI5 content securely from the HTML5 Application Repository.
+
+== 1. Repository Setup and File Structure
+
+We are adding the **Application Router** configuration files to the root of our MTA project. The Approuter module is defined here, alongside the `webapp/` folder from Chapter 02.
+
+* Code Location: `sap-btp-dev-reference/Chapter-03-Fiori-Launchpad-Integration/`
+
+[source]
+----
+Chapter-03-Fiori-Launchpad-Integration/
+├── webapp/                 <-- UI5 content (from Ch 02)
+│   ├── index.html
+│   └── manifest.json
+├── package.json            <-- Defines Approuter dependencies
+├── xs-app.json             <-- Approuter configuration (routes and security)
+├── xs-security.json        <-- Defines security scopes/roles (required by XSUAA)
+└── mta.yaml                <-- Updated deployment descriptor
+----
+
+== 2. File 1: Application Router Dependencies (`package.json`)
+
+This file defines the `@sap/approuter` dependency. It is crucial for the deployment of the Approuter module.
+
+[cols="1,4a"]
+|===
+|Path | `Chapter-03-Fiori-Launchpad-Integration/package.json`
+|===
+
+[source, json]
+----
+{
+  "name": "chapter-03-fiori-approuter",
+  "dependencies": {
+    // This is the essential package for the Application Router service
+    "@sap/approuter": "^14.0.0" 
+  },
+  "scripts": {
+    "start": "node node_modules/@sap/approuter/approuter.js"
+  }
+}
+----
+
+== 3. File 2: Application Router Configuration (`xs-app.json`)
+
+The **`xs-app.json`** dictates how the Approuter handles incoming requests, defining routing and mandatory authentication via the XSUAA service.
+
+[cols="1,4a"]
+|===
+|Path | `Chapter-03-Fiori-Launchpad-Integration/xs-app.json`
+|===
+
+[source, json]
+----
+{
+  "welcomeFile": "index.html",
+  "authenticationMethod": "route",
+  "routes": [
+    {
+      "source": "^/(.*)$",
+      // Name of the destination from mta.yaml (ui5-app-dest)
+      "destination": "ui5-app-dest", 
+      "target": "$1",
+      "localDir": "webapp",
+      "authenticationType": "xsuaa",
+      "scope": "$XSAPPNAME.User",
+      "csrfProtection": true
+    }
+  ]
+}
+----
+
+== 4. File 3: XSUAA Security Configuration (`xs-security.json`)
+
+This mandatory file is used to configure the **XSUAA (Authorization)** service instance, defining the scopes and role collections needed for user authentication.
+
+[cols="1,4a"]
+|===
+|Path | `Chapter-03-Fiori-Launchpad-Integration/xs-security.json`
+|===
+
+[source, json]
+----
+{
+  "xsappname": "chapter-03-fiori-app", // Matches the MTA ID's lowercased, hyphenated version
+  "tenant-mode": "dedicated",
+  "scopes": [
+    {
+      "name": "$XSAPPNAME.User",
+      "description": "User"
+    }
+  ],
+  "role-templates": [
+    {
+      "name": "User",
+      "description": "User role for the application",
+      "scope-references": [
+        "$XSAPPNAME.User"
+      ]
+    }
+  ]
+}
+----
+
+== 5. File 4: The Deployment Descriptor (`mta.yaml`) - UPDATED
+
+The `mta.yaml` now coordinates the deployment of **two modules** and the provisioning of **two services**.
+
+[cols="1,4a"]
+|===
+|Path | `Chapter-03-Fiori-Launchpad-Integration/mta.yaml`
+|===
+
+[source, yaml]
+----
+_schema-version: "3.2" 
+ID: Chapter-03-Fiori-App 
+version: 1.0.0
+
+# --- RESOURCES (Services) ---
+resources:
+  # 1. HTML5 Application Repository (for content storage)
+  - name: ui5-app-repo-host
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: html5-apps-repo 
+      service-plan: app-host 
+      
+  # 2. XSUAA Service (for authorization and authentication)
+  - name: uaa-service
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: xsuaa
+      service-plan: application
+      path: ./xs-security.json // Path to the security definition file
+      
+# --- MODULES ---
+
+  // A. UI Content Module (Deployment to Repository)
+  - name: ui5-app-module
+    type: html5
+    path: webapp
+    parameters:
+      disk-quota: 256M
+      memory: 256M
+      build-result: resources
+      type: application
+      no-route: true
+      no-start: true
+      buildpack: staticfile_buildpack
+    
+    build-parameters:
+      builder: custom
+      commands: []
+    
+    requires:
+      # Link content to the approuter via destination
+      - name: ui5-app-repo-host
+        group: destinations
+        properties:
+          name: ui5-app-dest
+          forwardAuthToken: true
+          
+  // B. Application Router Module (The Entry Point)
+  - name: approuter-module
+    type: approuter.nodejs  // Module type for the managed application router
+    path: .                 // Source files (package.json, xs-app.json) are in the MTA root
+    parameters:
+      disk-quota: 256M
+      memory: 256M
+    
+    requires:
+      # Requirement 1: The UI Content (via destination)
+      - name: ui5-app-repo-host
+        group: destinations
+        properties:
+          name: ui5-app-dest
+          url: ~{url} // Uses the URL provided by the repository service
+          forwardAuthToken: true
+          
+      # Requirement 2: The UAA Security Service
+      - name: uaa-service
+----
+
+== 6. The Application Router Role
+
+The Application Router is the single, crucial gatekeeper in BTP's frontend architecture. 
+
+. **Security:** It intercepts every user request and directs the user to the `uaa-service` (XSUAA) for authentication. It enforces the scopes defined in `xs-security.json`.
+. **Routing:** It reads the `xs-app.json` routes. When a request for the UI is received, it looks up the connection details for the logical name `ui5-app-dest` (stored in the Destination Service) and forwards the request to the URL of the HTML5 Application Repository.
+
+The result is a secure application where the lightweight Approuter enforces security and serves the heavy UI content stored in the repository.
+
+== 7. Next Step
+
+With the application now fully deployed and secured, the final piece for a complete business application is data access.
+
+In **Chapter 04**, we will introduce a **minimal Node.js backend** using the **Cloud Application Programming (CAP) Model** to serve mock data.
+
+<<chapter-04-introduction-to-cap, Link to Chapter 04: Introduction to CAP>>
