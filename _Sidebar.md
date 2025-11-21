@@ -7,7 +7,7 @@
 
 ### Part I: Core Frontend & Deployment
 * [01: Static HTML5 App](Chapter‐01‐Static‐HTML5‐App)
-* [02: Introduction to UI5](Chapter-02-Introduction-to-UI5)
+* [02: Introduction to UI5](Chapter‐02‐Introduction‐to‐UI5)
 * [03: Fiori Launchpad Integration](Chapter-03-Fiori-Launchpad-Integration)
 
 ---
