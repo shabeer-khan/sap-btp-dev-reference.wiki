@@ -1,0 +1,179 @@
+[[chapter-02-introduction-to-ui5-and-the-deployment-group]]
+= 🎨 Chapter 02: Introduction to UI5 and the Deployment Group
+
+This chapter builds upon the successful static deployment of Chapter 01. We will transition our content from plain HTML to a foundational **SAPUI5** application and then conduct a deep dive into the purpose of the crucial `group: destinations` parameter in the `mta.yaml`.
+
+== 1. Repository Setup and File Structure
+
+We are creating the minimal, manually configured file structure for a basic UI5 app.
+
+* Code Location: `sap-btp-dev-reference/Chapter-02-Introduction-to-UI5/`
+
+[source]
+----
+Chapter-02-Introduction-to-UI5/
+├── webapp/
+│   ├── index.html     <-- The UI5 Bootstrap
+│   └── manifest.json  <-- The Application Descriptor
+└── mta.yaml           <-- The Deployment Descriptor
+----
+
+== 2. File 1: The UI5 Bootstrap (`webapp/index.html`)
+
+This file loads the SAPUI5 framework from a Content Delivery Network (CDN) and instantiates a basic text control. This is the **bootstrapping** process.
+
+[cols="1,4a"]
+|===
+|Path | `Chapter-02-Introduction-to-UI5/webapp/index.html`
+|===
+
+[source, html]
+----
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Chapter 02: Basic UI5 App</title>
+    
+    <script 
+        id="sap-ui-bootstrap"
+        src="https://sapui5.hana.ondemand.com/resources/sap-ui-core.js"
+        data-sap-ui-theme="sap_fiori_3"
+        data-sap-ui-resourceroots='{
+            "com.mycomp.ch02.ui5app": "./"
+        }'
+        data-sap-ui-compatVersion="edge"
+        data-sap-ui-async="true"
+        data-sap-ui-frameOptions="deny">
+    </script>
+    
+    <script>
+        // 2. Instantiate and place the root component (a simple text control)
+        sap.ui.getCore().attachInit(function() {
+            new sap.m.Text({
+                text: "Hello UI5 World! (Chapter 02)"
+            }).placeAt("content");
+        });
+    </script>
+</head>
+<body class="sapUiBody">
+    <div id="content"></div>
+</body>
+</html>
+----
+
+== 3. File 2: The Application Descriptor (`webapp/manifest.json`)
+
+The manifest formally defines the application and is required for proper integration with the BTP **Fiori Launchpad Service**.
+
+[cols="1,4a"]
+|===
+|Path | `Chapter-02-Introduction-to-UI5/webapp/manifest.json`
+|===
+
+[source, json]
+----
+{
+  "_version": "1.0.0",
+  "sap.app": {
+    "id": "com.mycomp.ch02.ui5app",
+    "type": "application",
+    "applicationVersion": {
+      "version": "1.0.0"
+    },
+    "title": "Basic UI5 App (Ch02)",
+    "description": "Minimal SAPUI5 app deployed to BTP."
+  }
+}
+----
+
+== 4. File 3: The Deployment Descriptor (`mta.yaml`)
+
+This `mta.yaml` uses new unique IDs and incorporates all the necessary **Cloud Foundry (CF) deployment flags** discovered in Chapter 01 to ensure a clean build and deployment to the **HTML5 Application Repository**.
+
+[cols="1,4a"]
+|===
+|Path | `Chapter-02-Introduction-to-UI5/mta.yaml`
+|===
+
+[source, yaml]
+----
+_schema-version: "3.2" 
+ID: Chapter-02-UI5-App 
+version: 1.0.0
+
+# --- RESOURCES ---
+resources:
+  - name: ui5-app-repo-host
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: html5-apps-repo 
+      service-plan: app-host 
+      
+# --- MODULES ---
+modules:
+  - name: ui5-app-module
+    type: html5
+    path: webapp
+    parameters:
+      disk-quota: 256M
+      memory: 256M
+      build-result: resources
+      type: application
+      no-route: true
+      no-start: true
+      buildpack: staticfile_buildpack  // <-- Explicitly satisfies CF staging requirement
+    
+    build-parameters:
+      builder: custom
+      commands: []
+    
+    requires:
+      # Links this module to the service instance defined above
+      - name: ui5-app-repo-host
+        group: destinations  // <--- FOCUS OF THE DEEP DIVE
+        properties:
+          name: ui5-app-dest
+          forwardAuthToken: true
+----
+
+---
+
+== 5. 🔍 Deep Dive: Understanding `group: destinations`
+
+The syntax **`group: destinations`** within the `mta.yaml` is the critical mechanism for enabling secure, decoupled communication between different components (modules and services) in your BTP application.
+
+=== A. The Role of the MTA Deployer
+
+When the MTA Deployer processes the `requires` section and finds `group: destinations`, it overrides the default Cloud Foundry service binding mechanism and issues this instruction:
+
+> *Do not bind the service credentials directly to the module's environment variables. Instead, provision the necessary connection information as a reusable **Destination** object.*
+
+=== B. What is a Destination?
+
+A **Destination** is a configuration entity managed by the **SAP BTP Destination Service**. It securely stores connection details for remote systems or services, including the URL, authentication method, and proxy settings.
+
+=== C. Why `group: destinations` is Necessary
+
+This mechanism is the standard BTP pattern for integration, ensuring separation of concerns:
+
+. **Decoupling:** The consuming module (like the Application Router in Chapter 03) doesn't need to know the physical URL of the service (`ui5-app-repo-host`). It only needs to know the logical **destination name** (`ui5-app-dest`).
+. **Security:** All sensitive connection details are stored securely within the Destination Service, not exposed in the application's environment variables.
+. **Application Router Consumption:** In the next chapter, the **Application Router** will automatically consume these injected destinations to determine **where to find your UI content** and **where to route backend API calls**. 
+
+[cols="1,1,1"]
+|===
+|Property | Value | Meaning 
+|**`group`** | `destinations` | **Instruction:** Bind the required resource as a **runtime destination object**.
+|**`properties`** | `name: ui5-app-dest` | **Reference Name:** The logical name the consuming module (App Router) will use to look up the repository's URL.
+|===
+
+---
+
+== 6. Next Step
+
+After successfully building and deploying this UI5 application (using `mbt build` and `cf deploy`), the next logical step is to make it runnable via the standard BTP entry point.
+
+In **Chapter 03**, we will introduce the **Application Router** and configure it for the **Fiori Launchpad Service**, which uses these exact destination bindings to serve your UI5 application securely.
+
+<<chapter-03-fiori-launchpad-integration, Link to Chapter 03: Fiori Launchpad Integration>>
